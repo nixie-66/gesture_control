@@ -18,8 +18,10 @@ class ConfigTests(unittest.TestCase):
         config = AppConfig()
         self.assertEqual(config.camera.index, 0)
         self.assertEqual(config.actions["open_palm"], "pause")
+        self.assertEqual(config.actions["fist"], "")  # never mute by accident
         self.assertIn("volume_up", config.repeatable_actions)
         self.assertIn("l_shape", config.swipe.gestures)
+        self.assertEqual(config.display.window_width, 640)
         config.validate()
 
     def test_default_actions_are_known_gestures(self) -> None:
@@ -109,6 +111,43 @@ class DryRunControllerTests(unittest.TestCase):
         controller, mode = create_controller(dry_run=True)
         self.assertIsInstance(controller, DryRunController)
         self.assertEqual(mode, "dry-run")
+
+
+class CliOverrideTests(unittest.TestCase):
+    def test_default_mode_is_system(self) -> None:
+        from gesture_control import build_parser
+
+        args = build_parser().parse_args([])
+        self.assertEqual(args.mode, "system")
+
+    def test_fast_preset(self) -> None:
+        from gesture_control import _apply_overrides, build_parser
+
+        args = build_parser().parse_args(["--fast"])
+        config = AppConfig()
+        _apply_overrides(config, args)
+        self.assertEqual(config.tracking.process_width, 480)
+        self.assertEqual(config.gestures.stable_frames, 3)
+        self.assertAlmostEqual(config.gestures.min_hold_s, 0.05)
+        config.validate()
+
+    def test_window_size_override(self) -> None:
+        from gesture_control import _apply_overrides, build_parser
+
+        args = build_parser().parse_args(["--window-size", "640x480"])
+        config = AppConfig()
+        _apply_overrides(config, args)
+        self.assertEqual(config.display.window_width, 640)
+        self.assertEqual(config.display.window_height, 480)
+        config.validate()
+
+    def test_explicit_flags_beat_fast_preset(self) -> None:
+        from gesture_control import _apply_overrides, build_parser
+
+        args = build_parser().parse_args(["--fast", "--process-width", "800"])
+        config = AppConfig()
+        _apply_overrides(config, args)
+        self.assertEqual(config.tracking.process_width, 800)
 
 
 if __name__ == "__main__":

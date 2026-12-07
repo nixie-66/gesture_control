@@ -216,7 +216,7 @@ class HUD:
         cx = chip_x + int(12 * scale)
         cy = chip_y + int(22 * scale)
         if chip_visible:
-            _text(frame, "SYSTEM", (cx, cy), 0.36 * scale, GRAY, 1)
+            _text(frame, "CONTROL", (cx, cy), 0.36 * scale, GRAY, 1)
             _text(frame, f"mode: {state.mode}", (cx, cy + int(18 * scale)),
                   0.42 * scale, WHITE, 1)
             _text(frame, f"hands: {state.hands}", (cx, cy + int(35 * scale)),

@@ -14,8 +14,9 @@ Default gesture map
 
 Quick start
 -----------
-    python gesture_control.py                  # auto: system control, else demo
+    python gesture_control.py                  # control the real media player (default)
     python gesture_control.py --mode internal  # built-in player + demo scene
+    python gesture_control.py --fast           # low-latency preset
     python gesture_control.py --source video.mp4
     python gesture_control.py --list-gestures
     python gesture_control.py --print-config
@@ -101,8 +102,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mode",
         choices=["auto", "system", "internal"],
-        default="auto",
-        help="auto = platform media keys with internal fallback",
+        default="system",
+        help=(
+            "system = control real media players (default); "
+            "auto = system with internal fallback; "
+            "internal = built-in player only"
+        ),
     )
     parser.add_argument("--video", help="Video file for the internal player")
     parser.add_argument("--save", help="Write the annotated frames to this MP4 file")
@@ -115,6 +120,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--height", type=int, help="Override camera capture height")
     parser.add_argument("--process-width", type=int,
                         help="Resize frames to this width before MediaPipe (0 = off)")
+    parser.add_argument(
+        "--fast",
+        action="store_true",
+        help="Low-latency preset: 480 px MediaPipe input, 3-frame confirmation, 50 ms hold",
+    )
     parser.add_argument("--two-hands", action="store_true",
                         help="Track up to two hands (the largest is used for gestures)")
     parser.add_argument("--no-mirror", action="store_true",
@@ -159,7 +169,20 @@ def _configure_logging(level: str, log_file: str | None) -> None:
     )
 
 
+def _apply_fast_preset(config: AppConfig) -> None:
+    """Trade a little accuracy for noticeably lower latency."""
+    config.tracking.process_width = 480
+    config.gestures.stable_frames = 3
+    config.gestures.min_hold_s = 0.05
+    config.gestures.release_hold_s = 0.35
+    config.gestures.warmup_s = 0.15
+    config.gestures.repeat_interval_s = 0.20
+    config.tracking.smoothing_min_cutoff = 1.5
+
+
 def _apply_overrides(config: AppConfig, args: argparse.Namespace) -> None:
+    if getattr(args, "fast", False):
+        _apply_fast_preset(config)
     if args.width is not None:
         config.camera.width = args.width
     if args.height is not None:
@@ -333,19 +356,22 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
         log.info("Saving annotated output to %s", save_path)
 
     log.info("Started. Press q or Esc to quit.")
+    exit_reason = "source ended"
     try:
         while True:
             ok, frame = cap.read()
             if not ok and args.loop and isinstance(source, str) and frame_index > 0:
-                # Video files stop at the last frame; restart them so the demo
-                # can run unattended. Camera streams are never affected.
-                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                # Some backends refuse to seek back to frame 0; reopening the
+                # capture is the most reliable way to restart a video file.
+                cap.release()
+                cap = cv2.VideoCapture(source)
                 ok, frame = cap.read()
                 if ok:
                     log.info("Looped back to the start of %s", source)
             if not ok:
                 if frame_index == 0:
                     log.error("The source opened but returned no frames.")
+                    exit_reason = "no frames"
                 break
 
             if config.tracking.mirror:
@@ -490,22 +516,42 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
 
             if not args.no_show:
                 if not window_created:
-                    # GUI_NORMAL hides OpenCV's Qt toolbar/status bar, which
-                    # would otherwise overlap the top of the HUD.
-                    cv2.namedWindow(
-                        "Gesture Control",
-                        cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL,
-                    )
+                    # GUI_NORMAL hides OpenCV's Qt toolbar/status bar.  A
+                    # fixed-size (autosize) window also makes tiling
+                    # compositors float it, and guarantees there is no white
+                    # letterbox around the camera image.
+                    if args.fullscreen or args.resizable:
+                        flags = cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL
+                    else:
+                        flags = cv2.WINDOW_AUTOSIZE | cv2.WINDOW_GUI_NORMAL
+                    cv2.namedWindow("Gesture Control", flags)
                     if args.fullscreen:
                         cv2.setWindowProperty(
                             "Gesture Control",
                             cv2.WND_PROP_FULLSCREEN,
                             cv2.WINDOW_FULLSCREEN,
                         )
+                    elif args.resizable and config.display.window_width > 0:
+                        win_w = config.display.window_width
+                        win_h = config.display.window_height
+                        if win_h <= 0:
+                            frame_h, frame_w = display.shape[:2]
+                            win_h = int(round(win_w * frame_h / frame_w))
+                        cv2.resizeWindow("Gesture Control", win_w, win_h)
                     window_created = True
-                cv2.imshow("Gesture Control", display)
+
+                window_frame = display
+                if not args.fullscreen:
+                    window_frame = _fit_to_box(
+                        cv2,
+                        display,
+                        config.display.window_width,
+                        config.display.window_height,
+                    )
+                cv2.imshow("Gesture Control", window_frame)
                 key = cv2.waitKey(1) & 0xFF
                 if key in (27, ord("q"), ord("Q")):
+                    exit_reason = "quit key"
                     break
                 if key in (ord("d"), ord("D")):
                     debug = not debug
@@ -535,9 +581,11 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
 
             frame_index += 1
             if args.max_frames and frame_index >= args.max_frames:
+                exit_reason = "max frames"
                 break
 
     except KeyboardInterrupt:
+        exit_reason = "interrupted"
         log.info("Interrupted by user")
     finally:
         cap.release()
@@ -550,7 +598,8 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
 
     elapsed = max(1e-9, time.monotonic() - started_at)
     log.info(
-        "Done. frames=%d time=%.1fs avg_fps=%.1f actions=%d",
+        "Done (%s). frames=%d time=%.1fs avg_fps=%.1f actions=%d",
+        exit_reason,
         frame_index,
         elapsed,
         frame_index / elapsed,

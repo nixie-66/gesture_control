@@ -8,7 +8,7 @@ change volume, mute, skip tracks, and seek with a swipe.
 
 > **Version 2.0** — rotation-invariant gesture geometry, One Euro smoothing,
 > temporal debouncing, swipe gestures, cross-platform controllers, JSON
-> configuration, a richer HUD, and 61 dependency-free unit tests.
+> configuration, a richer HUD, and 65 dependency-free unit tests.
 
 ![Sample output](images/sample_output_thumbs_up.jpg)
 
@@ -251,14 +251,17 @@ With the virtual environment activated:
 cd C:\path\to\gesture_control
 venv\Scripts\activate
 
+:: Control Spotify / VLC / browser / any media app (default)
+python gesture_control.py
+
+:: Explicitly select the real media player
+python gesture_control.py --mode system
+
 :: Built-in player (no external app required)
 python gesture_control.py --mode internal
 
-:: Control Spotify / VLC / browser / any media app
-python gesture_control.py --mode system
-
 :: Auto: system media keys if possible, otherwise the internal player
-python gesture_control.py
+python gesture_control.py --mode auto
 
 :: Demo without a camera
 python gesture_control.py --source output\hand_loop.mp4 --loop --mode internal
@@ -279,14 +282,17 @@ You can also double-click the launchers, which activate `venv` for you:
 ```bash
 cd ~/Projects/gesture_control
 
+# Real player through playerctl / pactl (default)
+.venv/bin/python gesture_control.py
+
+# Explicitly select the real media player
+.venv/bin/python gesture_control.py --mode system
+
 # Built-in player (no external app required)
 .venv/bin/python gesture_control.py --mode internal
 
-# Real player through playerctl / pactl
-.venv/bin/python gesture_control.py --mode system
-
 # Auto: system tools if available, otherwise internal
-.venv/bin/python gesture_control.py
+.venv/bin/python gesture_control.py --mode auto
 
 # Choose another camera or a video file
 .venv/bin/python gesture_control.py --source 1 --mode internal
@@ -349,13 +355,19 @@ repeating `volume_up` action for as long as it runs.
 
 | Mode | Behaviour |
 |---|---|
-| `auto` (default) | Uses the platform back end when its tools exist, otherwise the internal player |
-| `system` | Real media keys (Windows), `playerctl`/`pactl` (Linux), AppleScript (macOS) |
+| `system` (default) | Real media keys (Windows), `playerctl`/`pactl` (Linux), AppleScript (macOS) |
+| `auto` | Uses the platform back end when its tools exist, otherwise the internal player |
 | `internal` | Self-contained OpenCV player; no audio, volume bar is simulated |
 | `--dry-run` | Full detection pipeline, actions only logged and recorded |
 
 Start with `--mode internal` to verify the camera and gestures, then switch to
 `--mode system` for real playback control.
+
+The preview opens as a **small borderless window** (640 px wide by default) that
+matches the camera image exactly — no white bars, no OpenCV toolbar. On tiling
+compositors it floats automatically because it is a fixed-size window. Change
+the size with `--window-size 960x540` (or `--window-size native`), and allow
+free resizing with `--resizable`.
 
 Press **`q`** or **`Esc`** to quit. Press **`h`** to toggle the on-screen key
 help.
@@ -372,7 +384,7 @@ your hand stays visible.
 |---|---|---|---|
 | `open_palm` | All five fingers spread | **Pause** | Works with or without the thumb out |
 | `peace` | Index + middle up | **Play** | Classic V sign |
-| `fist` | Closed hand | **Mute / unmute** | |
+| `fist` | Closed hand | — | Unmapped by default to avoid accidental mutes |
 | `thumbs_up` | Thumb up, fingers closed | **Volume up** | Repeats while held |
 | `thumbs_down` | Thumb down, fingers closed | **Volume down** | Repeats while held |
 | `pointing` | Index only | **Next track** | Fires once |
@@ -383,6 +395,10 @@ your hand stays visible.
 | `pinch` | Thumb/index pinch, others closed | — | Free for remapping |
 
 The classifier also returns `unknown` for poses it does not recognise.
+
+> **Mute is not mapped by default.** A closed fist is easy to make by accident,
+> so `fist` does nothing out of the box. To enable it, set `"fist": "mute"` in
+> `config.json` (or map `mute` to another gesture such as `rock`).
 
 ### Why these rules are more robust
 
@@ -507,7 +523,7 @@ The program auto-loads `config.json` next to the scripts. You can also pass
     "peace": "play",
     "thumbs_up": "volume_up",
     "thumbs_down": "volume_down",
-    "fist": "mute",
+    "fist": "",
     "pointing": "next_track",
     "three": "previous_track",
     "ok_sign": "play_pause",
@@ -521,7 +537,9 @@ The program auto-loads `config.json` next to the scripts. You can also pass
     "show_landmarks": true,
     "show_fps": true,
     "show_help": false,
-    "hud": true
+    "hud": true,
+    "window_width": 640,
+    "window_height": 0
   }
 }
 ```
@@ -539,6 +557,7 @@ The program auto-loads `config.json` next to the scripts. You can also pass
 | `smoothing_min_cutoff` | Lower = steadier but laggier landmarks. |
 | `smoothing_beta` | Higher = less lag during fast movement. |
 | `max_hands` | 1 or 2. With two hands the largest palm is used for gestures. |
+| `window_width` / `window_height` | Preview window size. `0` = native frame size; height `0` keeps the aspect ratio (default `640x0`). |
 | `actions` | Remap any gesture to any supported action; use `""` to disable. |
 | `repeatable_actions` | Actions that keep firing while the gesture is held. |
 
@@ -549,7 +568,7 @@ The program auto-loads `config.json` next to the scripts. You can also pass
 | Option | Description |
 |---|---|
 | `--source 0` | Camera index or path to a video file |
-| `--mode auto\|system\|internal` | Controller selection (default `auto`) |
+| `--mode auto\|system\|internal` | Controller selection (default `system`) |
 | `--video FILE` | Video for the internal player |
 | `--config FILE` | JSON configuration |
 | `--save FILE` | Write annotated frames to an MP4 |
@@ -558,12 +577,15 @@ The program auto-loads `config.json` next to the scripts. You can also pass
 | `--loop` | Restart video sources when they reach the end |
 | `--width N` / `--height N` | Camera capture resolution |
 | `--process-width N` | MediaPipe input width (`0` = native) |
+| `--fast` | Low-latency preset: 480 px input, 3-frame confirmation, 50 ms hold |
 | `--two-hands` | Track up to two hands |
 | `--no-mirror` | Disable horizontal mirroring |
 | `--no-smoothing` | Disable One Euro smoothing |
 | `--no-landmarks` | Hide the hand skeleton |
 | `--no-hud` | Hide the HUD |
 | `--fullscreen` | Full-screen window |
+| `--window-size WxH` | Preview window size, e.g. `800x450`, `800` (auto height) or `native` |
+| `--resizable` | Allow resizing (otherwise the window auto-fits the image) |
 | `--dry-run` | Simulate actions, never touch the OS |
 | `--log-level DEBUG\|INFO\|WARNING\|ERROR` | Console log level |
 | `--log-file FILE` | Also write logs to a file |
@@ -688,7 +710,7 @@ Coverage includes:
 - landmark smoother noise reduction and reset-on-gap,
 - swipe left/right, slow/vertical rejection and cooldown.
 
-Expected result: **61 tests passing**.
+Expected result: **65 tests passing**.
 
 The synthetic hand generator in `tests/synthetic.py` builds all 21 landmarks for
 any finger/thumb configuration, which makes new gesture rules easy to test
@@ -698,6 +720,10 @@ without recording video.
 
 ## Performance tips
 
+- Start with `--fast` for the lowest latency (480 px tracking input, 3-frame
+  confirmation, 50 ms hold, quicker volume repeats).
+- On a webcam, add `--width 640 --height 480`; capture resolution has a bigger
+  effect than the window size.
 - `model_complexity=0` is the fast CPU model; keep it for laptops.
 - Lower `process_width` (e.g. `480`) if FPS is low.
 - Keep `max_hands=1` unless you need two hands; each extra hand costs time.
@@ -721,9 +747,11 @@ without recording video.
 | `Permission denied` opening `/dev/video0` | `sudo usermod -aG video "$USER"`, then log out and back in |
 | Camera opens but the window is black | Another app is using the camera; close it (`fuser -v /dev/video0`) or try `--source 1` |
 | `qt.qpa.plugin: Could not find the Qt platform plugin "wayland"` | Harmless: OpenCV falls back to XWayland. Install `qt5-wayland` if you want native Wayland |
-| Window is tiled / has empty space (Hyprland, sway) | Use `--fullscreen`, or float the window with your compositor |
+| Window is too big / has white bars | The default is a small auto-fitting window. Use `--window-size 720x480` (or `native`). With `--resizable`, tiling compositors may add empty space — float it or use `--fullscreen` |
 | Hand is not detected | Improve front lighting, bring the hand closer, keep it inside the frame |
 | Gesture triggers too easily | Increase `stable_frames` / `min_hold_s` in `config.json` |
+| Accidental mute | `fist` is unmapped by default; check `actions` in `config.json` and raise `stable_frames` |
+| Too slow / laggy | Run with `--fast`, or lower `process_width` and `stable_frames` |
 | Gesture feels slow | Lower `stable_frames`, raise `smoothing_beta`, raise `process_width` |
 | Volume keys do nothing (Windows) | Some players ignore media keys; try `--mode internal` to verify the pipeline |
 | Linux actions do nothing | Install `playerctl`; check `playerctl status`; install `pactl` for volume |

@@ -46,7 +46,7 @@
     "peace": "play",
     "thumbs_up": "volume_up",
     "thumbs_down": "volume_down",
-    "fist": "mute",
+    "fist": "",
     "pointing": "next_track",
     "three": "previous_track",
     "ok_sign": "play_pause",
@@ -62,6 +62,8 @@
     "show_landmarks": true,
     "show_fps": true,
     "show_help": false,
-    "hud": true
+    "hud": true,
+    "window_width": 640,
+    "window_height": 0
   }
 }

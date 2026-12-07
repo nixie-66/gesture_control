@@ -39,7 +39,10 @@ DEFAULT_ACTIONS: dict[str, str] = {
     "peace": "play",
     "thumbs_up": "volume_up",
     "thumbs_down": "volume_down",
-    "fist": "mute",
+    # Fist is deliberately unmapped: a closed hand is easy to make by accident
+    # (and in low light), and an accidental mute is disruptive.  Map it to
+    # "mute" in config.json if you want it.
+    "fist": "",
     "pointing": "next_track",
     "three": "previous_track",
     "ok_sign": "play_pause",
@@ -120,7 +123,8 @@ class DisplayConfig:
     hud: bool = True
     #: Displayed window size. ``0`` means "use the frame size".
     #: ``window_height = 0`` keeps the source aspect ratio.
-    window_width: int = 800
+    #: The default is a deliberately small preview window.
+    window_width: int = 640
     window_height: int = 0
 
 
