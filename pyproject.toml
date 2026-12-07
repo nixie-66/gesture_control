@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gesture-control"
+version = "2.0.0"
+description = "Real-time hand-gesture media control with MediaPipe, One Euro smoothing and cross-platform back ends"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "numpy>=1.24,<2",
+    "opencv-contrib-python>=4.8,<5",
+    "mediapipe==0.10.21",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+gesture-control = "gesture_control:main"
+
+[tool.setuptools]
+py-modules = [
+    "gesture_control",
+    "gesture_logic",
+    "gesture_engine",
+    "gestures",
+    "smoothing",
+    "controllers",
+    "config",
+    "hud",
+]
+
+[tool.ruff]
+line-length = 92
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

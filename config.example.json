@@ -1,0 +1,67 @@
+{
+  "_comment": "Copy this file to config.json to customise. Unknown keys are rejected to catch typos.",
+
+  "camera": {
+    "index": 0,
+    "width": 1280,
+    "height": 720
+  },
+
+  "tracking": {
+    "max_hands": 1,
+    "model_complexity": 0,
+    "min_detection_confidence": 0.6,
+    "min_tracking_confidence": 0.6,
+    "process_width": 640,
+    "mirror": true,
+    "smoothing": true,
+    "smoothing_min_cutoff": 1.0,
+    "smoothing_beta": 0.02
+  },
+
+  "gestures": {
+    "stable_frames": 5,
+    "min_hold_s": 0.12,
+    "repeat_interval_s": 0.3,
+    "release_hold_s": 0.5,
+    "warmup_s": 0.5,
+    "pinch_threshold": 0.32
+  },
+
+  "swipe": {
+    "enabled": true,
+    "min_distance": 0.18,
+    "max_duration_s": 0.45,
+    "cooldown_s": 0.8,
+    "axis_ratio": 1.6,
+    "gestures": ["l_shape"],
+    "actions": {
+      "left": "seek_backward",
+      "right": "seek_forward"
+    }
+  },
+
+  "actions": {
+    "open_palm": "pause",
+    "peace": "play",
+    "thumbs_up": "volume_up",
+    "thumbs_down": "volume_down",
+    "fist": "mute",
+    "pointing": "next_track",
+    "three": "previous_track",
+    "ok_sign": "play_pause",
+    "l_shape": "",
+    "rock": "",
+    "pinch": "",
+    "unknown": ""
+  },
+
+  "repeatable_actions": ["volume_up", "volume_down"],
+
+  "display": {
+    "show_landmarks": true,
+    "show_fps": true,
+    "show_help": false,
+    "hud": true
+  }
+}
