@@ -1,42 +1,90 @@
-# Hand Gesture Media Control
+<p align="center">
+  <img src="images/banner.png" alt="Hand Gesture Media Control — a tracked hand next to a media player interface" width="100%">
+</p>
 
-Real-time hand-gesture control for video and music playback, built with
-**MediaPipe Hands**, **OpenCV**, and a clean, testable gesture pipeline.
+<h1 align="center">Hand Gesture Media Control</h1>
 
-Raise a hand in front of the webcam and control any media player: play, pause,
-change volume, mute, skip tracks, and seek with a swipe.
+<p align="center">
+  Real-time media control through hand gestures, built with
+  <strong>MediaPipe Hands</strong> and <strong>OpenCV</strong>.
+</p>
 
-> **Version 2.0** — rotation-invariant gesture geometry, One Euro smoothing,
-> temporal debouncing, swipe gestures, cross-platform controllers, JSON
-> configuration, a richer HUD, and 65 dependency-free unit tests.
+<p align="center">
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%E2%80%933.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10 to 3.12"></a>
+  <a href="https://developers.google.com/mediapipe"><img src="https://img.shields.io/badge/MediaPipe-0.10.21-00A67E?style=flat-square" alt="MediaPipe 0.10.21"></a>
+  <a href="https://opencv.org/"><img src="https://img.shields.io/badge/OpenCV-4.x-5C3EE8?style=flat-square&logo=opencv&logoColor=white" alt="OpenCV 4.x"></a>
+  <img src="https://img.shields.io/badge/tests-65%20passing-2EA043?style=flat-square" alt="65 tests passing">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0B1220?style=flat-square" alt="Windows, Linux and macOS">
+</p>
 
-![Sample output](images/sample_output_thumbs_up.jpg)
+---
+
+## Overview
+
+**Hand Gesture Media Control** turns a webcam into a remote control. Hold a
+simple hand pose in front of the camera and the application plays, pauses,
+changes the volume, skips tracks, or seeks — no keyboard required.
+
+The project is designed as a complete, inspectable pipeline rather than a demo
+script:
+
+- rotation- and scale-invariant gesture geometry,
+- One Euro smoothing for steady landmarks,
+- frame- and time-based debouncing for reliable triggers,
+- a separate action dispatcher for one-shot and repeatable actions,
+- cross-platform controllers for real media players,
+- a self-contained player for demos without external software,
+- a typed JSON configuration and a 65-test suite that runs without a camera.
+
+All processing happens locally. No camera frames leave the machine.
+
+> **Version 2.0** — geometry-based classifier, swipe gestures, cross-platform
+> back ends, richer HUD, small auto-fitting preview window, JSON configuration,
+> and 65 dependency-free unit tests.
+
+---
+
+## Demo
+
+<p align="center">
+  <img src="images/demo.gif" alt="Animated demo: a thumbs-up gesture is recognised and triggers volume up" width="620">
+</p>
+
+<p align="center">
+  <em>Live preview: the thumbs-up pose is stabilised, mapped to <code>volume_up</code>,
+  and shown in the HUD.</em>
+</p>
+
+The screenshot below shows the same window at rest, with the skeleton overlay,
+gesture progress, player state and action toast:
+
+<p align="center">
+  <img src="images/live_preview.png" alt="Application window showing the HUD, hand skeleton and volume-up action" width="640">
+</p>
 
 ---
 
 ## Contents
 
+- [Overview](#overview)
+- [Demo](#demo)
 - [Features](#features)
-- [Project structure](#project-structure)
-- [Requirements](#requirements)
-- [Installation](#installation)
-  - [Windows 10/11](#windows-1011)
-  - [Arch Linux](#arch-linux)
-  - [Debian and Ubuntu](#debian-and-ubuntu)
-  - [Fedora](#fedora)
-  - [macOS](#macos)
+- [Gesture guide](#gesture-guide)
+- [Getting started](#getting-started)
+  - [Requirements](#requirements)
+  - [Installation](#installation)
+  - [Quick start](#quick-start)
 - [Running](#running)
   - [Windows](#windows)
   - [Linux](#linux)
+  - [Controller modes](#controller-modes)
   - [Without a camera](#without-a-camera)
-  - [Choosing a controller](#choosing-a-controller)
-- [Gestures](#gestures)
-- [Actions and platform support](#actions-and-platform-support)
-- [Swipe gestures](#swipe-gestures)
+- [Platform support](#platform-support)
 - [Configuration](#configuration)
 - [Command-line reference](#command-line-reference)
 - [How it works](#how-it-works)
-- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Testing](#testing)
 - [Performance tips](#performance-tips)
 - [Troubleshooting](#troubleshooting)
 - [Design decisions and limitations](#design-decisions-and-limitations)
@@ -47,94 +95,111 @@ change volume, mute, skip tracks, and seek with a swipe.
 
 ## Features
 
-**Recognition**
+### Recognition
 
-- 21-landmark hand tracking with MediaPipe Hands, CPU friendly (`model_complexity=0`).
-- Rotation- and scale-invariant finger detection using **joint angles** and
-  wrist-distance ratios instead of naive “tip above knuckle” comparisons.
-- 11 recognised poses: open palm, fist, peace, three, pointing, rock, L-shape,
-  thumbs up/down, OK sign, pinch.
-- **One Euro filter** on every landmark: steady when still, responsive when fast.
-- **Temporal stabilizer**: a gesture must be held for N frames *and* a minimum
-  time before it fires, eliminating flicker.
-- **Swipe detector** for fast horizontal palm movement (seek forward/backward).
+- 21-landmark hand tracking with MediaPipe Hands, tuned for CPU
+  (`model_complexity=0`).
+- Rotation-, translation- and scale-invariant finger detection based on joint
+  angles and wrist-distance ratios — not “fingertip above knuckle” heuristics.
+- Eleven recognised poses: open palm, fist, peace, three, pointing, rock,
+  L-shape, thumbs up/down, OK sign and pinch.
+- **One Euro filter** on every landmark: steady when the hand is still,
+  responsive when it moves quickly.
+- **Temporal stabilisation**: a pose must be held for a number of frames *and*
+  a minimum time before it fires.
+- **Swipe detection** for fast horizontal palm movement (seek forward/backward).
 
-**Control**
+### Control
 
-- **Windows**: genuine media keys via `ctypes` (works with any foreground player).
-- **Linux**: `playerctl` for MPRIS players, `pactl`/`amixer` for volume, with
-  `xdotool` media-key fallback.
-- **macOS**: AppleScript control of Music/Spotify and system volume.
-- **Internal player**: self-contained OpenCV video player + animated demo scene,
-  time-based playback, seeking and looping.
-- **Dry-run mode**: simulate the full pipeline without touching the OS.
+- **Windows** — native media keys through `ctypes`, working with any foreground
+  player.
+- **Linux** — `playerctl` for MPRIS players, `pactl` or `amixer` for volume,
+  `xdotool` media-key fallback on X11.
+- **macOS** — AppleScript control of Music/Spotify and system volume.
+- **Internal player** — a self-contained OpenCV video player with playback,
+  seeking and looping, for demos without external software.
+- **Dry-run mode** — exercise the full pipeline without touching the OS.
 
-**Ergonomics**
+### Ergonomics
 
-- JSON configuration to remap gestures and tune every filter.
-- Advanced HUD: gesture hold progress, action toast, player state, volume, FPS,
-  mode, hand count, swipe indicator, debug details and key help.
-- Keyboard shortcuts, snapshot capture, optional video recording.
-- Pure-Python geometry and temporal logic, fully unit-tested without a camera.
-
----
-
-## Project structure
-
-```
-gesture_control/
-├── gesture_control.py      CLI entry point; camera loop and orchestration
-├── gesture_logic.py        Pure geometry: finger states, classifier, swipes
-├── gesture_engine.py       Gesture stabilizer + action dispatcher
-├── smoothing.py            One Euro filter + landmark smoother
-├── gestures.py             MediaPipe wrapper, skeleton rendering
-├── controllers.py          Windows / Linux / macOS / internal / dry-run players
-├── config.py               Typed JSON configuration
-├── hud.py                  On-screen heads-up display
-├── config.example.json     Full configuration example
-├── requirements.txt        Runtime dependencies
-├── pyproject.toml          Package metadata, Ruff and pytest settings
-├── tests/
-│   ├── synthetic.py        Synthetic 21-landmark hand poses
-│   ├── test_gesture_logic.py
-│   ├── test_engine.py
-│   └── test_config.py
-├── images/                 Sample input/output images
-├── output/                 Demo video and recorded sessions
-├── run_demo.bat/.sh        Double-click / run: internal player demo
-├── run_control_player.bat  Double-click: system media control
-├── run_system.sh           Linux/macOS: system media control
-└── run_tests.sh            Run the unit tests
-```
-
-The code is split so that the interesting logic is **independent of the camera**:
-`gesture_logic`, `gesture_engine` and `smoothing` import only the standard
-library.
+- Typed JSON configuration with strict validation and clear error messages.
+- HUD with gesture progress, action toast, player state, volume, FPS, mode,
+  hand count, swipe indicator and an optional debug line.
+- Keyboard shortcuts, snapshot capture and optional MP4 recording.
+- A small, auto-fitting preview window that stays out of the way.
+- Standard-library-only tests for the geometry and temporal logic.
 
 ---
 
-## Requirements
+## Gesture guide
 
-- A webcam (or a video file)
-- **Python 3.10, 3.11 or 3.12** — MediaPipe does not support 3.13+ yet.
-  Arch Linux and other rolling distributions ship a newer `python`, so create
-  the virtualenv with 3.12 via `uv`, `pyenv` or `python312` (see below).
-- **MediaPipe 0.10.21** is pinned: MediaPipe 0.10.30+ removed the legacy
-  `mp.solutions` hand API that this project uses.
-- Windows 10/11, Linux, or macOS
+Hold the pose steadily for a moment. Actions can be remapped in
+`config.json`.
+
+| Gesture | Emoji | Pose | Default action |
+|:--|:--:|:--|:--|
+| `open_palm` | ✋ | All five fingers spread | ⏸️ Pause |
+| `peace` | ✌️ | Index and middle finger up | ▶️ Play |
+| `fist` | ✊ | Closed hand | — *(intentionally unmapped)* |
+| `thumbs_up` | 👍 | Thumb up, other fingers closed | 🔊 Volume up |
+| `thumbs_down` | 👎 | Thumb down, other fingers closed | 🔉 Volume down |
+| `pointing` | ☝️ | Index finger only | ⏭️ Next track |
+| `three` | 3️⃣ | Index, middle and ring finger up | ⏮️ Previous track |
+| `ok_sign` | 👌 | Thumb and index touch, other fingers up | ⏯️ Play / pause |
+| `l_shape` | 🅻 | Thumb and index form an L | ↔️ Swipe to seek |
+| `rock` | 🤟 | Index and pinky up | — *(free for remapping)* |
+| `pinch` | 🤏 | Thumb and index pinch, other fingers closed | — *(free for remapping)* |
+
+The classifier returns `unknown` for poses it does not recognise.
+
+> **Mute is not mapped by default.** A closed fist is easy to make by accident,
+> and an unexpected mute is disruptive. Set `"fist": "mute"` in `config.json`
+> to enable it, or map `mute` to another gesture.
+
+### Why the geometry rules are more robust
+
+Older implementations compared fingertip `y` coordinates with knuckle `y`
+coordinates, which fails as soon as the hand is rotated or the camera is tilted.
+This project instead uses:
+
+- **Finger extension** — the PIP joint angle must be close to 180°, and the
+  fingertip must be farther from the wrist than the PIP joint. Both checks are
+  invariant to rotation, translation and scale.
+- **Thumb extension** — the angle at the thumb IP joint plus the ratio between
+  the thumb-tip-to-palm-centre distance and the palm size. Measuring from the
+  palm centre keeps the test stable when the frame is mirrored and rejects a
+  thumb tucked across the fingers.
+- **Palm size** — wrist-to-middle-knuckle distance, used to normalise every
+  other distance so the camera distance does not matter.
+- **Aspect correction** — normalised MediaPipe coordinates are scaled by
+  `width / height` before angles are computed, so a wide camera does not distort
+  the hand geometry.
+
+---
+
+## Getting started
+
+### Requirements
+
+- A webcam, or a video file for the no-camera demo.
+- **Python 3.10, 3.11 or 3.12.** MediaPipe has no wheels for Python 3.13+ yet.
+  On rolling distributions (for example Arch Linux) the system `python` is
+  newer, so create the virtual environment with 3.12 via `uv`, `pyenv` or
+  `python312`.
+- **MediaPipe 0.10.21** is pinned: 0.10.30+ removed the legacy
+  `mp.solutions` hand API used by this project.
+- Windows 10/11, Linux, or macOS.
 - Optional Linux tools:
-  - `playerctl` — control MPRIS players (Spotify, VLC, MPV, browsers, …)
-  - `pactl` (package `libpulse`) or `amixer` — volume and mute
-  - `xdotool` — media-key fallback on X11 (not needed on Wayland)
-- `ffmpeg` — only for the no-camera demo and video conversion
+  - `playerctl` — control MPRIS players (Spotify, VLC, MPV, browsers, …).
+  - `pactl` (package `libpulse`) or `amixer` — volume and mute.
+  - `xdotool` — media-key fallback on X11 (not needed on Wayland).
+- `ffmpeg` — only for the no-camera demo and video conversion.
 
----
-
-## Installation
+### Installation
 
 The project uses a virtual environment so the system Python is never modified.
 
-### Windows 10/11
+#### Windows 10 and 11
 
 1. Install **Python 3.12** from
    <https://www.python.org/downloads/windows/> and tick
@@ -156,17 +221,18 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
 3. Allow desktop apps to use the camera:
-   **Settings → Privacy & security → Camera → Let desktop apps access your camera**.
+   **Settings → Privacy & security → Camera → Let desktop apps access your
+   camera**.
 
-Check the install:
+Verify the installation:
 
 ```bat
 python -c "import cv2, mediapipe; print(cv2.__version__, mediapipe.__version__)"
 ```
 
-### Arch Linux
+#### Arch Linux
 
-Arch's rolling `python` is newer than MediaPipe supports, so build the
+Arch’s rolling `python` is newer than MediaPipe supports, so build the
 virtualenv with **Python 3.12**. The easiest way is `uv`:
 
 ```bash
@@ -177,7 +243,7 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 ```
 
-`xdotool` is only needed on X11; you can skip it on Wayland.
+`xdotool` is only needed on X11 and can be skipped on Wayland.
 
 Alternative without `uv`, using the AUR package `python312`:
 
@@ -188,7 +254,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Verify and grant camera access:
+Verify the installation and camera access:
 
 ```bash
 .venv/bin/python -c "import cv2, mediapipe; print(cv2.__version__, mediapipe.__version__)"
@@ -200,7 +266,7 @@ ffmpeg -f v4l2 -i /dev/video0 -frames:v 1 -y /tmp/camera_test.jpg
 
 If the last command writes a JPEG, the camera is readable by your user.
 
-### Debian and Ubuntu
+#### Debian and Ubuntu
 
 ```bash
 sudo apt update
@@ -211,7 +277,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Fedora
+#### Fedora
 
 ```bash
 sudo dnf install python3.12 ffmpeg playerctl pulseaudio-utils xdotool
@@ -221,7 +287,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### macOS
+#### macOS
 
 ```bash
 brew install python@3.12 ffmpeg
@@ -235,9 +301,23 @@ pip install -r requirements.txt
 > `opencv-contrib-python`, but then no window can open (`--no-show`).
 
 > **Python version:** replace `3.12` with any version in **3.10–3.12** that is
-> available on your distribution. Do not use 3.13+; MediaPipe has no wheels for
-> it yet. On Windows the `py -3.12` command uses the Python Launcher; if you do
-> not have it, use the full path to `python.exe -m venv venv` instead.
+> available on your distribution. Do not use 3.13+. On Windows, `py -3.12`
+> uses the Python Launcher; without it, call `python.exe -m venv venv` directly.
+
+### Quick start
+
+```bash
+# Control the active media player (default)
+.venv/bin/python gesture_control.py
+
+# Built-in player, useful for testing the camera and gestures
+.venv/bin/python gesture_control.py --mode internal
+
+# Low-latency preset
+.venv/bin/python gesture_control.py --fast
+```
+
+Show a gesture to the camera, then press **`q`** or **`Esc`** to quit.
 
 ---
 
@@ -325,11 +405,35 @@ The helper scripts activate `.venv` automatically:
 ./run_tests.sh     # unit tests
 ```
 
-**Wayland note:** OpenCV uses the X11 (XWayland) window backend. The app works
-normally under Wayland; the `qt.qpa.plugin: Could not find the Qt platform
-plugin "wayland"` warning is harmless. On tiling compositors (Hyprland, sway)
-the window may be tiled — use `--fullscreen`, or float it with your
-compositor's shortcut.
+**Wayland note:** OpenCV uses the X11 (XWayland) window backend. The
+application works normally under Wayland; the
+`qt.qpa.plugin: Could not find the Qt platform plugin "wayland"` warning is
+harmless. On tiling compositors (Hyprland, sway) the window floats
+automatically because it has a fixed size; use `--fullscreen` if you prefer.
+
+### Controller modes
+
+| Mode | Behaviour |
+|---|---|
+| `system` (default) | Real media keys (Windows), `playerctl`/`pactl` (Linux), AppleScript (macOS) |
+| `auto` | Uses the platform back end when its tools exist, otherwise the internal player |
+| `internal` | Self-contained OpenCV player; no audio, volume bar is simulated |
+| `--dry-run` | Full detection pipeline, actions only logged and recorded |
+
+Start with `--mode internal` to verify the camera and gestures, then switch to
+`--mode system` for real playback control.
+
+The preview opens as a **small auto-fitting window** (640 px wide by default) that
+matches the camera image exactly — no white bars and no OpenCV toolbar. Change
+the size with `--window-size 960x540` (or `--window-size native`), and allow
+free resizing with `--resizable`.
+
+Press **`q`** or **`Esc`** to quit. Press **`h`** to toggle the on-screen key
+help.
+
+The internal player shows a small picture-in-picture video (or an animated demo
+scene) inside the camera view, so the effect of each gesture remains visible
+while your hand stays in frame.
 
 ### Without a camera
 
@@ -351,77 +455,9 @@ python gesture_control.py --source output\hand_loop.mp4 --loop --mode internal
 The window shows the sample hand, the detected skeleton, the HUD, and a
 repeating `volume_up` action for as long as it runs.
 
-### Choosing a controller
-
-| Mode | Behaviour |
-|---|---|
-| `system` (default) | Real media keys (Windows), `playerctl`/`pactl` (Linux), AppleScript (macOS) |
-| `auto` | Uses the platform back end when its tools exist, otherwise the internal player |
-| `internal` | Self-contained OpenCV player; no audio, volume bar is simulated |
-| `--dry-run` | Full detection pipeline, actions only logged and recorded |
-
-Start with `--mode internal` to verify the camera and gestures, then switch to
-`--mode system` for real playback control.
-
-The preview opens as a **small borderless window** (640 px wide by default) that
-matches the camera image exactly — no white bars, no OpenCV toolbar. On tiling
-compositors it floats automatically because it is a fixed-size window. Change
-the size with `--window-size 960x540` (or `--window-size native`), and allow
-free resizing with `--resizable`.
-
-Press **`q`** or **`Esc`** to quit. Press **`h`** to toggle the on-screen key
-help.
-
-The internal player shows a small picture-in-picture video (or an animated demo
-scene) inside the camera view so you can see the effect of each gesture while
-your hand stays visible.
-
 ---
 
-## Gestures
-
-| Gesture | Shape | Default action | Notes |
-|---|---|---|---|
-| `open_palm` | All five fingers spread | **Pause** | Works with or without the thumb out |
-| `peace` | Index + middle up | **Play** | Classic V sign |
-| `fist` | Closed hand | — | Unmapped by default to avoid accidental mutes |
-| `thumbs_up` | Thumb up, fingers closed | **Volume up** | Repeats while held |
-| `thumbs_down` | Thumb down, fingers closed | **Volume down** | Repeats while held |
-| `pointing` | Index only | **Next track** | Fires once |
-| `three` | Index + middle + ring | **Previous track** | Fires once |
-| `ok_sign` | Thumb/index touch, 3 fingers up | **Play / pause toggle** | |
-| `l_shape` | Thumb + index form an L | *Swipe gesture* | Swipe left/right to seek |
-| `rock` | Index + pinky up | — | Free for remapping |
-| `pinch` | Thumb/index pinch, others closed | — | Free for remapping |
-
-The classifier also returns `unknown` for poses it does not recognise.
-
-> **Mute is not mapped by default.** A closed fist is easy to make by accident,
-> so `fist` does nothing out of the box. To enable it, set `"fist": "mute"` in
-> `config.json` (or map `mute` to another gesture such as `rock`).
-
-### Why these rules are more robust
-
-Older versions compared the fingertip `y` coordinate with the knuckle `y`
-coordinate. That fails as soon as the hand is rotated or the camera is tilted.
-This version uses:
-
-- **Finger extension** — the angle at the PIP joint must be close to 180°, and
-  the fingertip must be farther from the wrist than the PIP joint. Both tests
-  are invariant to rotation, translation and scale.
-- **Thumb extension** — the angle at the thumb IP joint plus a distance ratio
-  (thumb-tip to **palm-centre** divided by palm size). Measuring from the palm
-  centre keeps the test stable when the frame is mirrored and still rejects a
-  thumb tucked across the fingers.
-- **Palm size** — wrist-to-middle-knuckle distance, used to normalise all
-  distances so distance from the camera does not matter.
-- **Aspect correction** — normalised MediaPipe coordinates are scaled by
-  `width / height` before angles are computed, so a wide camera does not distort
-  the geometry.
-
----
-
-## Actions and platform support
+## Platform support
 
 | Action | Windows | Linux | macOS | Internal player |
 |---|:---:|:---:|:---:|:---:|
@@ -436,39 +472,18 @@ This version uses:
 | `seek_forward` | ✅ arrow key | ✅ `playerctl position` | ✅ AppleScript | +5 s |
 | `seek_backward` | ✅ arrow key | ✅ `playerctl position` | ✅ AppleScript | −5 s |
 
-On Linux, use `playerctl` with the player you want to control. For example:
+On Linux, use `playerctl` with the player you want to control:
 
 ```bash
 playerctl --list-all
 playerctl --player=spotify status
 ```
 
-If multiple players are active, set the default with
-`playerctl --player=...` or close the others.
+If several players are active, select one explicitly or close the others.
 
 > **Audio note:** the internal player deliberately does not play audio because
 > OpenCV cannot decode audio tracks. Its volume bar is a visual simulation.
 > Use `--mode system` for real sound.
-
----
-
-## Swipe gestures
-
-Hold the **L-shape** gesture (thumb and index extended) and move your palm
-quickly left or right:
-
-- swipe **right** → seek forward
-- swipe **left** → seek backward
-
-A swipe is accepted only when it is:
-
-- at least `min_distance` (default `0.18` of the frame width),
-- completed within `max_duration_s` (default `0.45 s`),
-- mostly horizontal (`axis_ratio`, default `1.6`).
-
-The detector has a cooldown, so one physical swipe produces exactly one seek.
-Because the camera view is mirrored, the gesture follows what you see on screen:
-move your hand to the right side of the preview to seek forward.
 
 ---
 
@@ -548,16 +563,16 @@ The program auto-loads `config.json` next to the scripts. You can also pass
 
 | Key | Meaning |
 |---|---|
-| `process_width` | Downscale frames before MediaPipe. Lower = faster, higher = more accurate on small hands. `0` disables. |
+| `process_width` | Downscale frames before MediaPipe. Lower is faster; higher is more accurate on small hands. `0` disables. |
 | `stable_frames` / `min_hold_s` | How long a gesture must be held. Raise them if actions trigger accidentally. |
 | `repeat_interval_s` | How often held volume gestures repeat. |
 | `release_hold_s` | How long the last gesture survives a dropped hand frame. |
 | `warmup_s` | Ignore gestures for this long after start-up while MediaPipe locks on. |
 | `pinch_threshold` | Thumb-tip to index-tip distance (relative to palm) considered a pinch. |
-| `smoothing_min_cutoff` | Lower = steadier but laggier landmarks. |
-| `smoothing_beta` | Higher = less lag during fast movement. |
+| `smoothing_min_cutoff` | Lower means steadier but laggier landmarks. |
+| `smoothing_beta` | Higher means less lag during fast movement. |
 | `max_hands` | 1 or 2. With two hands the largest palm is used for gestures. |
-| `window_width` / `window_height` | Preview window size. `0` = native frame size; height `0` keeps the aspect ratio (default `640x0`). |
+| `window_width` / `window_height` | Preview window size. `0` means native frame size; height `0` keeps the aspect ratio (default `640x0`). |
 | `actions` | Remap any gesture to any supported action; use `""` to disable. |
 | `repeatable_actions` | Actions that keep firing while the gesture is held. |
 
@@ -584,7 +599,7 @@ The program auto-loads `config.json` next to the scripts. You can also pass
 | `--no-landmarks` | Hide the hand skeleton |
 | `--no-hud` | Hide the HUD |
 | `--fullscreen` | Full-screen window |
-| `--window-size WxH` | Preview window size, e.g. `800x450`, `800` (auto height) or `native` |
+| `--window-size WxH` | Preview window size, for example `800x450`, `800` (auto height) or `native` |
 | `--resizable` | Allow resizing (otherwise the window auto-fits the image) |
 | `--dry-run` | Simulate actions, never touch the OS |
 | `--log-level DEBUG\|INFO\|WARNING\|ERROR` | Console log level |
@@ -643,7 +658,7 @@ The program auto-loads `config.json` next to the scripts. You can also pass
 ```
 
 1. **Capture** — `cv2.VideoCapture` reads the camera or a video file.
-2. **Preprocess** — optionally mirror the frame and downscale for tracking.
+2. **Preprocess** — optionally mirror the frame and downscale it for tracking.
 3. **Landmarks** — MediaPipe returns 21 normalised points per hand.
 4. **Smoothing** — a One Euro filter per coordinate removes jitter while
    preserving fast motion.
@@ -672,7 +687,7 @@ y      = alpha · x + (1 − alpha) · y_previous
 
 When the hand is still, `|dx/dt|` is small, the cutoff is low and the signal is
 smooth. During a fast swipe, the cutoff rises and the lag almost disappears.
-This is the same family of filters used in interactive pen/touch tracking.
+This is the same family of filters used in interactive pen and touch tracking.
 
 ### Swipe detection
 
@@ -681,9 +696,51 @@ for a displacement larger than `min_distance` within `max_duration_s`, requires
 the motion to be mostly horizontal, and clears its history after emitting an
 event. A cooldown prevents a single physical swipe from firing twice.
 
+Hold the **L-shape** gesture and move your palm quickly left or right:
+
+- swipe **right** → seek forward,
+- swipe **left** → seek backward.
+
+Because the camera view is mirrored, the gesture follows what you see on screen:
+move your hand to the right side of the preview to seek forward.
+
 ---
 
-## Tests
+## Project structure
+
+```
+gesture_control/
+├── gesture_control.py      CLI entry point; camera loop and orchestration
+├── gesture_logic.py        Pure geometry: finger states, classifier, swipes
+├── gesture_engine.py       Gesture stabilizer + action dispatcher
+├── smoothing.py            One Euro filter + landmark smoother
+├── gestures.py             MediaPipe wrapper, skeleton rendering
+├── controllers.py          Windows / Linux / macOS / internal / dry-run players
+├── config.py               Typed JSON configuration
+├── hud.py                  On-screen heads-up display
+├── config.example.json     Full configuration example
+├── requirements.txt        Runtime dependencies
+├── pyproject.toml          Package metadata, Ruff and pytest settings
+├── tests/
+│   ├── synthetic.py        Synthetic 21-landmark hand poses
+│   ├── test_gesture_logic.py
+│   ├── test_engine.py
+│   └── test_config.py
+├── images/                 Banner, demo GIF, screenshots, sample frames
+├── output/                 Demo video and recorded sessions
+├── run_demo.bat/.sh        Double-click / run: internal player demo
+├── run_control_player.bat  Double-click: system media control
+├── run_system.sh           Linux/macOS: system media control
+└── run_tests.sh            Run the unit tests
+```
+
+The code is split so that the interesting logic is **independent of the
+camera**: `gesture_logic`, `gesture_engine` and `smoothing` import only the
+standard library.
+
+---
+
+## Testing
 
 The tests do **not** need a camera, OpenCV or MediaPipe:
 
@@ -725,7 +782,7 @@ without recording video.
 - On a webcam, add `--width 640 --height 480`; capture resolution has a bigger
   effect than the window size.
 - `model_complexity=0` is the fast CPU model; keep it for laptops.
-- Lower `process_width` (e.g. `480`) if FPS is low.
+- Lower `process_width` (for example `480`) if FPS is low.
 - Keep `max_hands=1` unless you need two hands; each extra hand costs time.
 - Close video calls and browser tabs that hold the camera or CPU.
 - Light your hand from the front; avoid a bright window behind you.
@@ -759,7 +816,7 @@ without recording video.
 | Linux cannot find a back end | Install `playerctl` or `xdotool`; otherwise the internal player is used |
 | No sound on Linux with PipeWire | Install `pipewire-pulse` so `pactl` can talk to the sound server |
 | Swipe fires twice | Increase `swipe.cooldown_s` or `swipe.min_distance` |
-| Text looks like `?????` | All UI text is English by design; OpenCV cannot render Arabic glyphs |
+| Text looks like `?????` | All UI text is English by design; OpenCV cannot render non-Latin glyphs |
 | FPS is low | Lower `process_width`, close other apps, use `model_complexity=0` |
 | No audio in the internal player | Expected: OpenCV has no audio; use `--mode system` |
 
@@ -796,7 +853,7 @@ them separate makes both testable and configurable.
 ## Roadmap
 
 - Optional MediaPipe Tasks (`hand_landmarker`) backend for newer releases.
-- Two-hand chords (e.g. both palms open = fullscreen).
+- Two-hand chords (for example both palms open = fullscreen).
 - Continuous pinch-to-seek scrubbing.
 - Custom gesture recording and nearest-neighbour matching.
 - Tkinter/Qt settings window.
