@@ -53,7 +53,6 @@ dry-run mode for testing.
 | 👌 `ok_sign` | Thumb and index touch | ⏯️ Play / pause |
 | 🅻 `l_shape` | Thumb and index form an L | ↔️ Swipe to seek |
 | 🤟 `rock` | Index and pinky up | — *(remappable)* |
-| 🤏 `pinch` | Thumb and index pinch | — *(remappable)* |
 
 Remap any gesture in `config.json`. A closed fist is intentionally unmapped to
 avoid accidental mutes; set `"fist": "mute"` to enable it.
