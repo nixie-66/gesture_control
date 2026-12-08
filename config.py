@@ -20,7 +20,7 @@ DEFAULT_ACTIONS: dict[str, str] = {
     "three": "previous_track",
     "ok_sign": "play_pause",
     "l_shape": "",
-    "rock": "",
+    "rock": "mute",
     "pinch": "",
     "unknown": "",
 }

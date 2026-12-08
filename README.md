@@ -52,10 +52,10 @@ dry-run mode for testing.
 | 3️⃣ `three` | Index, middle and ring finger up | ⏮️ Previous track |
 | 👌 `ok_sign` | Thumb and index touch | ⏯️ Play / pause |
 | 🅻 `l_shape` | Thumb and index form an L | ↔️ Swipe to seek |
-| 🤟 `rock` | Index and pinky up | — *(remappable)* |
+| 🤟 `rock` | Index and pinky up | 🔇 Mute |
 
 Remap any gesture in `config.json`. A closed fist is intentionally unmapped to
-avoid accidental mutes; set `"fist": "mute"` to enable it.
+avoid accidental mutes; mute is mapped to `rock` (index and pinky up) instead.
 
 ## Requirements
 

@@ -19,6 +19,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.camera.index, 0)
         self.assertEqual(config.actions["open_palm"], "pause")
         self.assertEqual(config.actions["fist"], "")
+        self.assertEqual(config.actions["rock"], "mute")
         self.assertIn("volume_up", config.repeatable_actions)
         self.assertIn("l_shape", config.swipe.gestures)
         self.assertEqual(config.display.window_width, 640)
