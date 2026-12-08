@@ -1,21 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-controllers.py
-==============
-Media-player back ends.
-
-The gesture engine is platform agnostic; this module is the thin layer that
-actually performs actions:
-
-* :class:`WindowsSystemController` - real Windows media keys via ``ctypes``.
-* :class:`LinuxSystemController`  - ``playerctl`` / ``pactl`` / ``xdotool``.
-* :class:`MacSystemController`    - AppleScript (Music / Spotify / volume).
-* :class:`InternalPlayer`         - self-contained OpenCV video player / demo.
-* :class:`DryRunController`       - records actions without touching the OS.
-
-Every controller implements the same small interface, so the main loop can
-simply call ``getattr(controller, action)()``.
-"""
+"""Platform media-player back ends (Windows, Linux, macOS, internal player, dry run)."""
 
 from __future__ import annotations
 
@@ -31,9 +15,6 @@ from typing import Optional
 log = logging.getLogger(__name__)
 
 
-# --------------------------------------------------------------------------- #
-#  Base interface
-# --------------------------------------------------------------------------- #
 class MediaController:
     """Common interface and state shared by every back end."""
 
@@ -44,7 +25,6 @@ class MediaController:
         self.muted = False
         self.volume = 50
 
-    # Transport --------------------------------------------------------- #
     def play(self) -> None:
         self.playing = True
 
@@ -66,7 +46,6 @@ class MediaController:
     def seek_backward(self) -> None:
         pass
 
-    # Audio ------------------------------------------------------------- #
     def volume_up(self) -> None:
         self.volume = min(100, self.volume + 5)
         self.muted = False
@@ -78,7 +57,6 @@ class MediaController:
     def mute(self) -> None:
         self.muted = not self.muted
 
-    # Presentation ------------------------------------------------------ #
     def status_line(self) -> str:
         if self.playing is None:
             return "UNKNOWN"
@@ -143,9 +121,6 @@ class DryRunController(MediaController):
         return "DRY RUN"
 
 
-# --------------------------------------------------------------------------- #
-#  Windows
-# --------------------------------------------------------------------------- #
 class WindowsSystemController(MediaController):
     """Send genuine media keys so any foreground player responds."""
 
@@ -164,7 +139,7 @@ class WindowsSystemController(MediaController):
     def __init__(self) -> None:
         if not sys.platform.startswith("win"):
             raise RuntimeError("Windows controller requires Windows")
-        import ctypes  # local import keeps the module importable elsewhere
+        import ctypes
 
         self.user32 = ctypes.windll.user32
         super().__init__()
@@ -216,22 +191,8 @@ class WindowsSystemController(MediaController):
         self._press(self.VK_LEFT, times=3)
 
 
-# --------------------------------------------------------------------------- #
-#  Linux
-# --------------------------------------------------------------------------- #
 class LinuxSystemController(MediaController):
-    """
-    Control the active MPRIS player and the default PulseAudio/PipeWire sink.
-
-    Install at least one transport back end::
-
-        sudo apt install playerctl        # preferred
-        sudo apt install xdotool          # fallback media keys
-
-    Volume is handled with ``pactl`` (PulseAudio/PipeWire) or ``amixer``.
-    Missing tools are detected at start-up; if no transport tool exists the
-    caller falls back to the internal player.
-    """
+    """Control the active MPRIS player and the default audio sink."""
 
     name = "linux"
 
@@ -256,7 +217,6 @@ class LinuxSystemController(MediaController):
             bool(self.amixer),
         )
 
-    # ------------------------------------------------------------------ #
     def _run(self, command: list[str]) -> tuple[int, str]:
         try:
             completed = subprocess.run(
@@ -283,7 +243,6 @@ class LinuxSystemController(MediaController):
         self._status_cache = value
         self._status_at = time.monotonic()
 
-    # Transport -------------------------------------------------------- #
     def play(self) -> None:
         commands = []
         if self.playerctl:
@@ -346,7 +305,6 @@ class LinuxSystemController(MediaController):
             commands.append([self.xdotool, "key", "Left"])
         self._first(commands)
 
-    # Audio ------------------------------------------------------------ #
     def volume_up(self) -> None:
         commands = []
         if self.pactl:
@@ -386,7 +344,6 @@ class LinuxSystemController(MediaController):
         self._first(commands)
         self.muted = not self.muted
 
-    # Presentation ----------------------------------------------------- #
     def status_line(self) -> str:
         now = time.monotonic()
         if self.playerctl and now - self._status_at >= 0.75:
@@ -407,9 +364,6 @@ class LinuxSystemController(MediaController):
         return super().status_line()
 
 
-# --------------------------------------------------------------------------- #
-#  macOS
-# --------------------------------------------------------------------------- #
 class MacSystemController(MediaController):
     """Best-effort control of Music/Spotify and system output volume."""
 
@@ -533,20 +487,8 @@ class MacSystemController(MediaController):
         return super().status_line()
 
 
-# --------------------------------------------------------------------------- #
-#  Internal player
-# --------------------------------------------------------------------------- #
 class InternalPlayer(MediaController):
-    """
-    A self-contained player used for demos and as a fallback.
-
-    * Video playback is **time based** (not "one frame per camera frame"), so
-      the movie runs at its real speed regardless of gesture-processing FPS.
-    * Seeking, pausing, resuming and looping work.
-    * Without a video file an animated scene demonstrates the controls.
-    * Audio is intentionally not handled: OpenCV cannot decode audio.  The
-      volume bar is a visual simulation; use system mode for real audio.
-    """
+    """Self-contained OpenCV video player used for demos and as a fallback."""
 
     name = "internal"
 
@@ -584,7 +526,6 @@ class InternalPlayer(MediaController):
         else:
             self.video_path = None
 
-    # ------------------------------------------------------------------ #
     def read(self, size: tuple[int, int]):
         """Return the next BGR frame, resized to ``size`` = ``(width, height)``."""
         import cv2
@@ -620,7 +561,6 @@ class InternalPlayer(MediaController):
         import numpy as np
 
         width, height = size
-        # Vertical gradient background.
         top = np.array([40, 24, 18], dtype=np.float32)
         bottom = np.array([12, 10, 8], dtype=np.float32)
         ramp = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
@@ -640,7 +580,6 @@ class InternalPlayer(MediaController):
             cv2.circle(frame, (x, y), max(10, int(min(width, height) * 0.035)),
                        (255, 255, 255), 1, cv2.LINE_AA)
 
-        # Play / pause icon.
         icon = max(18, min(width, height) // 9)
         if self.playing:
             cv2.rectangle(frame, (cx - icon // 2 - 4, cy - icon),
@@ -663,7 +602,6 @@ class InternalPlayer(MediaController):
         cv2.putText(frame, sub, (16, height - 20), cv2.FONT_HERSHEY_SIMPLEX,
                     max(0.5, width / 700.0), (0, 220, 255), 2, cv2.LINE_AA)
 
-        # Looping progress bar.
         margin = 16
         bar_y = height - 12
         span = max(1, width - 2 * margin)
@@ -677,7 +615,6 @@ class InternalPlayer(MediaController):
         self._last_size = size
         return frame
 
-    # ------------------------------------------------------------------ #
     def play(self) -> None:
         self.playing = True
 
@@ -729,9 +666,6 @@ class InternalPlayer(MediaController):
             self.cap = None
 
 
-# --------------------------------------------------------------------------- #
-#  Factory
-# --------------------------------------------------------------------------- #
 def _build_system_controller() -> MediaController:
     if sys.platform.startswith("win"):
         return WindowsSystemController()
@@ -747,13 +681,7 @@ def create_controller(
     video_path: str | Path | None = None,
     dry_run: bool = False,
 ) -> tuple[MediaController, str]:
-    """
-    Build a controller.
-
-    ``mode`` is ``auto``, ``system`` or ``internal``.  In ``auto`` mode the
-    program tries the platform back end first and silently falls back to the
-    internal player.  ``dry_run`` never touches the operating system.
-    """
+    """Build a controller for the requested mode."""
     if dry_run:
         return DryRunController(), "dry-run"
 

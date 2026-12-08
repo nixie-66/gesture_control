@@ -1,23 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-gesture_engine.py
-=================
-Temporal logic that turns per-frame gesture names into reliable actions.
-
-Two independent components live here:
-
-``GestureStabilizer``
-    A gesture must be seen for a number of consecutive frames **and** for a
-    minimum duration before it becomes "stable".  This removes flicker and
-    gives the HUD a natural hold-progress value.
-
-``ActionDispatcher``
-    Maps stable gestures to actions.  One-shot actions fire once when the
-    gesture becomes stable; repeatable actions (volume) fire repeatedly while
-    the gesture is held.
-
-Both classes are pure Python and fully unit-tested.
-"""
+"""Temporal logic that turns per-frame gesture names into reliable actions."""
 
 from __future__ import annotations
 
@@ -29,26 +11,14 @@ from typing import Iterable, Mapping
 class StabilizerOutput:
     """Result of one :meth:`GestureStabilizer.update` call."""
 
-    stable: str | None              # confirmed gesture, or None
-    candidate: str | None           # gesture currently being confirmed
-    progress: float                 # 0.0 .. 1.0 hold progress
-    just_confirmed: str | None      # set only on the frame it becomes stable
+    stable: str | None
+    candidate: str | None
+    progress: float
+    just_confirmed: str | None
 
 
 class GestureStabilizer:
-    """
-    Debounce a stream of gesture names.
-
-    Parameters
-    ----------
-    stable_frames:
-        Number of consecutive identical frames required.
-    min_hold_s:
-        Minimum wall-clock time the gesture must be held (seconds).
-    release_hold_s:
-        How long the last stable gesture survives when the hand disappears.
-        This avoids a "reset" during a single dropped frame.
-    """
+    """Debounce a stream of gesture names into stable gestures."""
 
     def __init__(
         self,
@@ -79,7 +49,6 @@ class GestureStabilizer:
         return self._stable
 
     def update(self, gesture: str | None, now: float) -> StabilizerOutput:
-        # No hand in frame: keep the previous gesture briefly.
         if gesture is None:
             if (
                 self._stable is not None
@@ -118,13 +87,7 @@ class GestureStabilizer:
 
 
 class ActionDispatcher:
-    """
-    Convert stable gesture names into action names.
-
-    ``mapping`` is a ``{gesture: action}`` dictionary.  Actions listed in
-    ``repeatable`` keep firing every ``repeat_interval_s`` while their gesture
-    stays stable; all other actions fire once per confirmation.
-    """
+    """Map stable gesture names to controller actions."""
 
     def __init__(
         self,

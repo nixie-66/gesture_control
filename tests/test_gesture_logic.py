@@ -50,13 +50,9 @@ class GestureClassificationTests(unittest.TestCase):
         self.assertGesture("thumbs_up", make_hand(set(), thumb="up"))
 
     def test_thumbs_up_with_bent_thumb(self) -> None:
-        # Regression: real thumbs are often bent; the classifier must still
-        # recognise them instead of falling back to "fist".
         self.assertGesture("thumbs_up", make_hand(set(), thumb="up_bent"))
 
     def test_thumbs_up_with_tight_thumb(self) -> None:
-        # Regression: in mirrored frames MediaPipe places the thumb closer to
-        # the index knuckle, yet it is still an extended thumbs-up.
         self.assertGesture("thumbs_up", make_hand(set(), thumb="up_tight"))
 
     def test_thumbs_down(self) -> None:
@@ -72,7 +68,6 @@ class GestureClassificationTests(unittest.TestCase):
         self.assertGesture("pinch", make_hand(set(), pinch=True))
 
     def test_unknown_when_two_non_adjacent_fingers(self) -> None:
-        # index + ring (without middle) is not mapped to any known gesture
         self.assertGesture("unknown", make_hand({"index", "ring"}))
 
     def test_rotation_invariance_open_palm(self) -> None:
@@ -145,7 +140,6 @@ class PrimaryHandTests(unittest.TestCase):
             {"points": large_points, "points_px": large_points, "handedness": "Right"},
         ]
         self.assertEqual(select_primary_hand(hands)["handedness"], "Right")
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,19 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-hud.py
-======
-Heads-up display for the gesture controller.
-
-The HUD is drawn on top of the camera frame and shows:
-
-* the gesture currently being confirmed and its hold progress,
-* the stable gesture and the last action (with a fading toast),
-* player state, simulated volume and FPS,
-* the active mode / back end and the number of visible hands,
-* a keyboard help panel and a debug line when enabled.
-
-Only OpenCV is required.
-"""
+"""Heads-up display drawn on top of the camera frame."""
 
 from __future__ import annotations
 
@@ -24,7 +10,6 @@ import cv2
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 
-# BGR palette
 WHITE = (245, 245, 245)
 GRAY = (170, 170, 170)
 DARK = (18, 18, 18)
@@ -112,14 +97,12 @@ class HUD:
         overlay = frame.copy()
         panel_w = int(360 * scale)
         panel_h = int(244 * scale)
-        # Keep the panel on screen even for tiny frames.
         panel_w = min(panel_w, width - 24)
         panel_h = min(panel_h, height - 24)
         x0, y0 = 12, 12
 
         _panel(overlay, x0, y0, panel_w, panel_h)
 
-        # Right-hand status chip (or below the panel on narrow frames).
         chip_w = int(198 * scale)
         chip_h = int(64 * scale)
         chip_x = width - chip_w - 12
@@ -131,18 +114,13 @@ class HUD:
         if chip_visible:
             _panel(overlay, chip_x, chip_y, chip_w, chip_h, alpha=0.55)
 
-        # Help panel.
         if state.help_visible:
             help_w = int(300 * scale)
             help_h = int(148 * scale)
             _panel(overlay, 12, height - help_h - 12, help_w, help_h, alpha=0.72)
 
-        # Blend all panels in one pass.
         cv2.addWeighted(overlay, 0.72, frame, 0.28, 0, frame)
 
-        # ------------------------------------------------------------------ #
-        #  Main panel
-        # ------------------------------------------------------------------ #
         pad = int(14 * scale)
         left = x0 + pad
         y = y0 + int(24 * scale)
@@ -155,7 +133,6 @@ class HUD:
         _text(frame, stable.upper().replace("_", " "), (left, y + int(22 * scale)),
               0.72 * scale, gesture_color, 2)
 
-        # Hold progress bar.
         bar_x = left
         bar_y = y + int(32 * scale)
         bar_w = panel_w - 2 * pad
@@ -167,7 +144,6 @@ class HUD:
                       (bar_x + int(bar_w * progress), bar_y + bar_h),
                       YELLOW if progress < 1.0 else GREEN, -1)
 
-        # Action + player state.
         y = bar_y + int(28 * scale)
         action = state.action or "-"
         _text(frame, "ACTION", (left, y), 0.38 * scale, GRAY, 1)
@@ -179,7 +155,6 @@ class HUD:
         _text(frame, "PLAYER", (left, y), 0.38 * scale, GRAY, 1)
         _text(frame, status, (left + int(82 * scale), y), 0.48 * scale, WHITE, 1)
 
-        # Volume bar.
         y += int(30 * scale)
         _text(frame, "VOLUME", (left, y), 0.38 * scale, GRAY, 1)
         vol = 0 if getattr(controller, "muted", False) else int(
@@ -196,7 +171,6 @@ class HUD:
         _text(frame, vol_label, (vol_x + vol_w + int(8 * scale), y),
               0.40 * scale, WHITE, 1)
 
-        # Footer line.
         y += int(28 * scale)
         footer = f"{state.fps:4.1f} FPS   mode:{state.mode}   hands:{state.hands}"
         _text(frame, footer, (left, y), 0.36 * scale, GRAY, 1)
@@ -210,9 +184,6 @@ class HUD:
                 1,
             )
 
-        # ------------------------------------------------------------------ #
-        #  Status chip
-        # ------------------------------------------------------------------ #
         cx = chip_x + int(12 * scale)
         cy = chip_y + int(22 * scale)
         if chip_visible:
@@ -222,9 +193,6 @@ class HUD:
             _text(frame, f"hands: {state.hands}", (cx, cy + int(35 * scale)),
                   0.42 * scale, WHITE, 1)
 
-        # ------------------------------------------------------------------ #
-        #  Swipe indicator
-        # ------------------------------------------------------------------ #
         if state.swipe and state.swipe_age < 1.2:
             label = f"SWIPE {state.swipe.upper()}"
             size, _ = cv2.getTextSize(label, FONT, 0.62 * scale, 2)
@@ -232,21 +200,14 @@ class HUD:
             ty = int(82 * scale)
             _text(frame, label, (tx, ty), 0.62 * scale, CYAN, 2)
 
-        # ------------------------------------------------------------------ #
-        #  Action toast
-        # ------------------------------------------------------------------ #
         if state.action and state.action_age < 1.8:
             self._draw_toast(frame, state, scale)
 
-        # ------------------------------------------------------------------ #
-        #  Help
-        # ------------------------------------------------------------------ #
         if state.help_visible:
             self._draw_help(frame, height, scale)
 
         return frame
 
-    # ------------------------------------------------------------------ #
     def _draw_toast(self, frame, state: HUDState, scale: float) -> None:
         height, width = frame.shape[:2]
         label = (state.action or "").upper().replace("_", " ")
@@ -272,7 +233,6 @@ class HUD:
         cv2.addWeighted(overlay, 0.70 * alpha, frame, 1.0 - 0.70 * alpha, 0, frame)
 
         color = _action_color(state.action)
-        # Fade text by blending a coloured version towards white.
         faded = tuple(int(c * alpha + 245 * (1.0 - alpha)) for c in color)
         _text(
             frame,

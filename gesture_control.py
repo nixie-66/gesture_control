@@ -1,28 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-gesture_control.py
-==================
-Real-time hand-gesture media controller.
-
-Default gesture map
--------------------
-    open palm    -> pause                    thumbs up    -> volume up
-    peace sign   -> play                     thumbs down  -> volume down
-    fist         -> mute                     pointing     -> next track
-    three        -> previous track           OK sign      -> play / pause
-    L shape      -> swipe left/right to seek
-
-Quick start
------------
-    python gesture_control.py                  # control the real media player (default)
-    python gesture_control.py --mode internal  # built-in player + demo scene
-    python gesture_control.py --fast           # low-latency preset
-    python gesture_control.py --source video.mp4
-    python gesture_control.py --list-gestures
-    python gesture_control.py --print-config
-
-Press ``q`` or ``Esc`` to quit.  Press ``h`` for the on-screen key help.
-"""
+"""Real-time hand-gesture media controller built on MediaPipe Hands and OpenCV."""
 
 from __future__ import annotations
 
@@ -46,9 +23,6 @@ __version__ = "2.0.0"
 log = logging.getLogger("gesture_control")
 
 
-# --------------------------------------------------------------------------- #
-#  CLI
-# --------------------------------------------------------------------------- #
 def _parse_window_size(value: str) -> tuple[int, int]:
     """Parse ``WxH``, ``W``, ``Wx`` or ``native`` into ``(width, height)``."""
     text = value.strip().lower().replace(" ", "")
@@ -214,12 +188,7 @@ def _print_gestures() -> None:
 
 
 def _fit_to_box(cv2, frame, box_w: int, box_h: int):
-    """Scale ``frame`` into ``box_w`` x ``box_h`` and pad with black.
-
-    This keeps the OpenCV window free of white letterboxing: the displayed
-    image always has exactly the requested size, so the window client area is
-    filled edge to edge.
-    """
+    """Scale a frame into a fixed box and pad any remainder with black."""
     if box_w <= 0 and box_h <= 0:
         return frame
     height, width = frame.shape[:2]
@@ -242,9 +211,6 @@ def _fit_to_box(cv2, frame, box_w: int, box_h: int):
     )
 
 
-# --------------------------------------------------------------------------- #
-#  Main loop
-# --------------------------------------------------------------------------- #
 def run(args: argparse.Namespace, config: AppConfig) -> int:
     try:
         import cv2
@@ -264,16 +230,13 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
     from gesture_logic import SwipeDetector, classify_gesture, palm_center
     from hud import HUD, HUDState
 
-    # ------------------------------------------------------------------ #
-    #  Source + controller
-    # ------------------------------------------------------------------ #
     source: str | int = args.source if args.source is not None else config.camera.index
     if isinstance(source, str) and source.isdigit():
         source = int(source)
 
     internal_video = args.video
     if internal_video is None and isinstance(source, str):
-        internal_video = source  # a file used as camera input doubles as demo video
+        internal_video = source
 
     controller, mode = create_controller(args.mode, internal_video, args.dry_run)
     log.info(
@@ -335,9 +298,6 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
     help_visible = config.display.show_help
     debug = False
 
-    # ------------------------------------------------------------------ #
-    #  State
-    # ------------------------------------------------------------------ #
     writer = None
     window_created = False
     frame_index = 0
@@ -361,8 +321,6 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
         while True:
             ok, frame = cap.read()
             if not ok and args.loop and isinstance(source, str) and frame_index > 0:
-                # Some backends refuse to seek back to frame 0; reopening the
-                # capture is the most reliable way to restart a video file.
                 cap.release()
                 cap = cv2.VideoCapture(source)
                 ok, frame = cap.read()
@@ -401,9 +359,6 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
 
             now = time.monotonic()
             if config.gestures.warmup_s > 0 and now - started_at < config.gestures.warmup_s:
-                # Ignore the first fraction of a second: MediaPipe often needs a
-                # few frames to lock onto a hand, and transient poses should not
-                # trigger actions.
                 stabilizer.reset()
                 dispatcher.reset()
                 stabilized = stabilizer.update(None, now)
@@ -411,7 +366,6 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
                 stabilized = stabilizer.update(gesture, now)
             action = dispatcher.update(stabilized.stable, now)
 
-            # Dynamic swipe gesture (L shape by default).
             if (
                 swipe_detector is not None
                 and primary is not None
@@ -438,7 +392,6 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
                             swipe_action,
                         )
             elif swipe_detector is not None:
-                # Keep samples only while the swipe gesture is held.
                 swipe_detector.reset()
 
             if action:
@@ -460,7 +413,6 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
                     action,
                 )
 
-            # FPS (exponential moving average).
             dt = max(1e-9, now - previous_time)
             previous_time = now
             instantaneous = 1.0 / dt
@@ -516,10 +468,6 @@ def run(args: argparse.Namespace, config: AppConfig) -> int:
 
             if not args.no_show:
                 if not window_created:
-                    # GUI_NORMAL hides OpenCV's Qt toolbar/status bar.  A
-                    # fixed-size (autosize) window also makes tiling
-                    # compositors float it, and guarantees there is no white
-                    # letterbox around the camera image.
                     if args.fullscreen or args.resizable:
                         flags = cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL
                     else:
@@ -643,7 +591,6 @@ def main(argv: list[str] | None = None) -> int:
     _configure_logging(args.log_level, args.log_file)
     log.info("gesture-control %s", __version__)
     return run(args, config)
-
 
 if __name__ == "__main__":
     sys.exit(main())

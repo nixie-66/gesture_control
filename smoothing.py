@@ -1,18 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-smoothing.py
-============
-Signal filters used to turn noisy MediaPipe landmarks into stable input.
-
-The star of the file is the **One Euro filter** (Casiez, Roussel & Vogel,
-CHI 2012).  It adapts its cutoff frequency to the speed of the signal:
-
-* slow movements are smoothed heavily (no jitter), and
-* fast movements are smoothed lightly (no visible lag).
-
-This is a large quality improvement over a fixed exponential moving average,
-which either lags or jitters depending on the tuning.
-"""
+"""Signal filters, including the One Euro filter for stable landmarks."""
 
 from __future__ import annotations
 
@@ -51,19 +38,7 @@ class LowPassFilter:
 
 
 class OneEuroFilter:
-    """
-    Adaptive low-pass filter for a single scalar signal.
-
-    Parameters
-    ----------
-    min_cutoff:
-        Cutoff frequency (Hz) when the signal is almost still.  Lower values
-        remove more jitter and add more lag.
-    beta:
-        Speed coefficient.  Higher values reduce lag during fast motion.
-    d_cutoff:
-        Cutoff frequency for the derivative signal.
-    """
+    """Adaptive low-pass filter for a single scalar signal."""
 
     def __init__(
         self,
@@ -118,13 +93,7 @@ class OneEuroFilter:
 
 
 class LandmarkSmoother:
-    """
-    Apply an independent One Euro filter to every coordinate of every landmark.
-
-    Coordinates may be 2D or 3D; the filter adapts automatically.  Calling
-    :meth:`smooth` after a long pause resets the internal state so that the
-    hand can reappear anywhere without a long "glide" from its old position.
-    """
+    """Apply an independent One Euro filter to each landmark coordinate."""
 
     def __init__(
         self,

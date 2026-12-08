@@ -1,26 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-config.py
-=========
-Typed application configuration with JSON loading.
-
-The program works out of the box with the defaults below.  Drop a
-``config.json`` next to the scripts (or pass ``--config path.json``) to remap
-gestures, tune the filters or switch the camera.  See ``config.example.json``
-for a complete, commented-by-example file.
-
-Example::
-
-    {
-      "actions": {
-        "peace": "play",
-        "open_palm": "pause",
-        "ok_sign": "play_pause",
-        "thumbs_up": "volume_up"
-      },
-      "tracking": {"max_hands": 2, "process_width": 480}
-    }
-"""
+"""Typed application configuration with JSON loading and validation."""
 
 from __future__ import annotations
 
@@ -31,22 +10,16 @@ from typing import Any, Mapping
 
 from gesture_logic import GESTURES
 
-# --------------------------------------------------------------------------- #
-#  Defaults
-# --------------------------------------------------------------------------- #
 DEFAULT_ACTIONS: dict[str, str] = {
     "open_palm": "pause",
     "peace": "play",
     "thumbs_up": "volume_up",
     "thumbs_down": "volume_down",
-    # Fist is deliberately unmapped: a closed hand is easy to make by accident
-    # (and in low light), and an accidental mute is disruptive.  Map it to
-    # "mute" in config.json if you want it.
     "fist": "",
     "pointing": "next_track",
     "three": "previous_track",
     "ok_sign": "play_pause",
-    "l_shape": "",          # free gesture, used for swipe by default
+    "l_shape": "",
     "rock": "",
     "pinch": "",
     "unknown": "",
@@ -54,7 +27,6 @@ DEFAULT_ACTIONS: dict[str, str] = {
 
 DEFAULT_REPEATABLE_ACTIONS = ("volume_up", "volume_down")
 
-#: Actions understood by the bundled controllers.
 KNOWN_ACTIONS = (
     "play",
     "pause",
@@ -121,9 +93,6 @@ class DisplayConfig:
     show_fps: bool = True
     show_help: bool = False
     hud: bool = True
-    #: Displayed window size. ``0`` means "use the frame size".
-    #: ``window_height = 0`` keeps the source aspect ratio.
-    #: The default is a deliberately small preview window.
     window_width: int = 640
     window_height: int = 0
 
@@ -138,9 +107,6 @@ class AppConfig:
     actions: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_ACTIONS))
     repeatable_actions: tuple[str, ...] = DEFAULT_REPEATABLE_ACTIONS
 
-    # ------------------------------------------------------------------ #
-    #  Construction / serialisation
-    # ------------------------------------------------------------------ #
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "AppConfig":
         if not isinstance(data, Mapping):

@@ -18,7 +18,7 @@ class ConfigTests(unittest.TestCase):
         config = AppConfig()
         self.assertEqual(config.camera.index, 0)
         self.assertEqual(config.actions["open_palm"], "pause")
-        self.assertEqual(config.actions["fist"], "")  # never mute by accident
+        self.assertEqual(config.actions["fist"], "")
         self.assertIn("volume_up", config.repeatable_actions)
         self.assertIn("l_shape", config.swipe.gestures)
         self.assertEqual(config.display.window_width, 640)
@@ -38,7 +38,7 @@ class ConfigTests(unittest.TestCase):
             }
         )
         self.assertEqual(config.actions["open_palm"], "mute")
-        self.assertEqual(config.actions["peace"], "play")  # default kept
+        self.assertEqual(config.actions["peace"], "play")
         self.assertEqual(config.camera.index, 2)
         self.assertEqual(config.gestures.stable_frames, 8)
 
@@ -148,7 +148,6 @@ class CliOverrideTests(unittest.TestCase):
         config = AppConfig()
         _apply_overrides(config, args)
         self.assertEqual(config.tracking.process_width, 800)
-
 
 if __name__ == "__main__":
     unittest.main()

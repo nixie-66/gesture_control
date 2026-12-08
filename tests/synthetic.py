@@ -24,25 +24,16 @@ FINGER_START = {
     "pinky": 17,
 }
 
-# y offsets from the MCP for a straight (extended) finger
 EXTENDED_YS = (0.00, 0.12, 0.20, 0.27)
-# y offsets for a folded finger (PIP up, DIP/TIP curl back down)
 FOLDED_YS = (0.00, 0.08, 0.04, 0.00)
 
 THUMB_POSES: dict[str, tuple[Point, Point, Point, Point]] = {
     "folded": ((0.45, 0.80), (0.41, 0.78), (0.42, 0.73), (0.46, 0.77)),
     "side": ((0.45, 0.80), (0.38, 0.76), (0.31, 0.72), (0.24, 0.68)),
     "up": ((0.46, 0.80), (0.46, 0.70), (0.46, 0.61), (0.46, 0.52)),
-    # Real thumbs-up poses are rarely perfectly straight; this covers a thumb
-    # bent about 127 degrees at the IP joint (as seen in the sample photo).
     "up_bent": ((0.46, 0.80), (0.46, 0.70), (0.45, 0.61), (0.38, 0.58)),
-    # Thumb held up but close to the index knuckle; the tip stays far from the
-    # palm centre, so it must still count as extended (regression for mirrored
-    # camera frames, where MediaPipe lands the thumb a little lower).
     "up_tight": ((0.46, 0.80), (0.46, 0.70), (0.44, 0.62), (0.46, 0.60)),
 }
-# Thumb points used when creating a pinched/OK pose.  The tip is moved onto the
-# index fingertip after the rest of the hand has been built.
 PINCH_THUMB = ((0.45, 0.80), (0.42, 0.76), (0.44, 0.72), (0.42, 0.70))
 
 
@@ -51,12 +42,7 @@ def make_hand(
     thumb: str = "folded",
     pinch: bool = False,
 ) -> list[Point]:
-    """Create an upright synthetic hand.
-
-    ``extended`` lists which long fingers are straight.  ``thumb`` is one of
-    ``folded``, ``side`` or ``up``.  With ``pinch=True`` the thumb tip is placed
-    on the index fingertip to create pinch / OK-sign poses.
-    """
+    """Create an upright synthetic hand."""
     extended = set(extended)
     points: list[Point] = [(0.0, 0.0)] * 21
     points[0] = WRIST

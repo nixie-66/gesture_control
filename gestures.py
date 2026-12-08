@@ -1,24 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-gestures.py
-===========
-MediaPipe Hands wrapper.
-
-This module contains only the parts that need OpenCV/MediaPipe:
-
-* :class:`HandTracker` runs MediaPipe and returns smoothed landmarks.
-* :func:`draw_hand` renders the skeleton from the **smoothed** points, so the
-  on-screen hand is as steady as the predicted gesture.
-* :func:`classify_gesture` and the other geometry helpers are re-exported from
-  :mod:`gesture_logic`, which has no heavy dependencies and is unit-tested.
-
-MediaPipe landmark layout (21 points):
-
-    0      wrist
-    1-4    thumb (CMC, MCP, IP, TIP)
-    5-8    index / 9-12 middle / 13-16 ring / 17-20 pinky
-           (MCP, PIP, DIP, TIP)
-"""
+"""MediaPipe Hands wrapper: tracking, smoothing and skeleton rendering."""
 
 from __future__ import annotations
 
@@ -27,7 +8,7 @@ import time
 import cv2
 import mediapipe as mp
 
-from gesture_logic import (  # re-exported for convenience / backwards compatibility
+from gesture_logic import (
     FOUR_FINGERS,
     GESTURES,
     HAND_CONNECTIONS,
@@ -71,7 +52,7 @@ class HandTracker:
         self.hands = mp_hands.Hands(
             static_image_mode=False,
             max_num_hands=max_hands,
-            model_complexity=model_complexity,  # 0 = fastest, CPU friendly
+            model_complexity=model_complexity,
             min_detection_confidence=min_detection_confidence,
             min_tracking_confidence=min_tracking_confidence,
         )
@@ -81,20 +62,7 @@ class HandTracker:
         self._smoothing_beta = smoothing_beta
 
     def process(self, frame_bgr, timestamp: float | None = None) -> list[dict]:
-        """
-        Detect hands in a BGR frame.
-
-        Returns a list of dictionaries::
-
-            {
-                "points":     [(x, y), ...],   # normalised, smoothed
-                "points_px":  [(x, y), ...],   # pixels in ``frame_bgr``
-                "handedness": "Left" | "Right",
-                "score":      float,           # handedness confidence
-                "aspect":     width / height,
-                "landmarks":  mediapipe landmarks,
-            }
-        """
+        """Detect hands in a BGR frame and return smoothed landmarks."""
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         result = self.hands.process(rgb)
         hands: list[dict] = []
@@ -142,9 +110,6 @@ class HandTracker:
         self.hands.close()
 
 
-# --------------------------------------------------------------------------- #
-#  Rendering
-# --------------------------------------------------------------------------- #
 def draw_hand(
     frame,
     hand: dict,
@@ -192,7 +157,6 @@ def draw_gesture_label(
     cv2.putText(
         frame, text, (12, y), cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2, cv2.LINE_AA
     )
-
 
 __all__ = [
     "HandTracker",

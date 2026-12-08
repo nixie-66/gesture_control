@@ -21,7 +21,6 @@ class GestureStabilizerTests(unittest.TestCase):
 
         second = stabilizer.update("open_palm", 0.05)
         self.assertIsNone(second.stable)
-        # count 2/3 = 0.67, time 0.05/0.10 = 0.50 -> min = 0.50
         self.assertAlmostEqual(second.progress, 0.50, places=2)
 
         third = stabilizer.update("open_palm", 0.10)
@@ -38,7 +37,7 @@ class GestureStabilizerTests(unittest.TestCase):
         stabilizer.update("open_palm", 0.0)
         stabilizer.update("open_palm", 0.1)
         result = stabilizer.update("peace", 0.2)
-        self.assertEqual(result.stable, "open_palm")  # still the old one
+        self.assertEqual(result.stable, "open_palm")
         result = stabilizer.update("peace", 0.3)
         self.assertEqual(result.stable, "peace")
         self.assertEqual(result.just_confirmed, "peace")
@@ -139,7 +138,6 @@ class LandmarkSmootherTests(unittest.TestCase):
             jitter = 0.01 if i % 2 else -0.01
             frame = [(0.5 + jitter, 0.5 - jitter) for _ in range(21)]
             output = smoother.smooth(frame, timestamp=i / 30.0)
-        # After many frames the filter sits close to the mean (0.5).
         self.assertAlmostEqual(output[0][0], 0.5, places=2)
         self.assertAlmostEqual(output[0][1], 0.5, places=2)
 
@@ -190,7 +188,6 @@ class SwipeDetectorTests(unittest.TestCase):
         self.assertEqual(second, [])
         third = self._feed(detector, [0.8, 0.5, 0.2], [0.5] * 3, start=1.2)
         self.assertEqual(len(third), 1)
-
 
 if __name__ == "__main__":
     unittest.main()

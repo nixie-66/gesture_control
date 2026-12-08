@@ -1,28 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-gesture_logic.py
-================
-Pure, dependency-free hand-gesture geometry.
-
-This module deliberately imports only the Python standard library so that the
-classification rules, temporal smoothing helpers and swipe detector can be
-unit-tested without OpenCV, MediaPipe, a camera or a GPU.
-
-MediaPipe Hands returns 21 landmarks per hand:
-
-    0      wrist
-    1-4    thumb   (CMC, MCP, IP, TIP)
-    5-8    index   (MCP, PIP, DIP, TIP)
-    9-12   middle  (MCP, PIP, DIP, TIP)
-    13-16  ring    (MCP, PIP, DIP, TIP)
-    17-20  pinky   (MCP, PIP, DIP, TIP)
-
-Landmarks may be supplied either as normalised coordinates ``(x, y)`` in
-``[0, 1]`` or as pixel coordinates.  When normalised coordinates are used the
-caller should pass ``aspect = frame_width / frame_height`` so that angles are
-computed in square units; the MediaPipe wrapper in :mod:`gestures` does this
-automatically.
-"""
+"""Pure, dependency-free hand-gesture geometry and temporal helpers."""
 
 from __future__ import annotations
 
@@ -33,9 +10,6 @@ from typing import Deque, Mapping, Sequence
 
 Point = tuple[float, float]
 
-# --------------------------------------------------------------------------- #
-#  Landmark indices
-# --------------------------------------------------------------------------- #
 WRIST = 0
 
 THUMB_CMC, THUMB_MCP, THUMB_IP, THUMB_TIP = 1, 2, 3, 4
@@ -76,7 +50,6 @@ TIP_IDS = {
 
 FOUR_FINGERS = ("index", "middle", "ring", "pinky")
 
-#: MediaPipe hand skeleton connections (pure data, no MediaPipe import needed).
 HAND_CONNECTIONS: tuple[tuple[int, int], ...] = (
     (0, 1), (1, 2), (2, 3), (3, 4),
     (0, 5), (5, 6), (6, 7), (7, 8),
@@ -86,7 +59,6 @@ HAND_CONNECTIONS: tuple[tuple[int, int], ...] = (
     (0, 17),
 )
 
-#: Every gesture the classifier can emit.
 GESTURES = (
     "open_palm",
     "fist",
@@ -102,9 +74,7 @@ GESTURES = (
     "unknown",
 )
 
-# --------------------------------------------------------------------------- #
-#  Small geometry helpers
-# --------------------------------------------------------------------------- #
+
 def distance(a: Sequence[float], b: Sequence[float]) -> float:
     """Euclidean distance between two 2D/3D points."""
     return math.sqrt(sum((float(pa) - float(pb)) ** 2 for pa, pb in zip(a, b)))
@@ -152,9 +122,6 @@ def pinch_ratio(points: Sequence[Sequence[float]], aspect: float = 1.0) -> float
     return distance(pts[THUMB_TIP], pts[INDEX_TIP]) / palm_size(pts)
 
 
-# --------------------------------------------------------------------------- #
-#  Finger state extraction
-# --------------------------------------------------------------------------- #
 def finger_states(
     points: Sequence[Sequence[float]],
     aspect: float = 1.0,
@@ -164,28 +131,7 @@ def finger_states(
     thumb_abduction: float = 0.60,
     reach_ratio: float = 1.05,
 ) -> dict[str, bool]:
-    """
-    Classify each finger as extended (``True``) or folded (``False``).
-
-    The four long fingers are considered extended when
-
-    * the angle at the PIP joint is close to 180 degrees (the finger is
-      straight in the image plane), **and**
-    * the fingertip is farther from the wrist than the PIP joint.
-
-    The thumb uses the angle at its IP joint plus an abduction term: the thumb
-    tip must sit far enough from the **palm centre** relative to the palm size.
-    Measuring against the palm centre (rather than the index knuckle) keeps the
-    test stable when the hand is rotated, scaled, or the image is mirrored, and
-    it still cleanly rejects a thumb tucked across the fingers.  Unlike a simple
-    "tip above knuckle" test, these rules keep working when the hand is rotated
-    or the camera is tilted.
-
-    Parameters
-    ----------
-    aspect:
-        ``width / height`` for normalised landmarks.  Use ``1.0`` for pixels.
-    """
+    """Return which fingers are extended for a hand pose."""
     pts = _scale_x(points, aspect)
     palm = palm_size(pts)
     states: dict[str, bool] = {}
@@ -226,33 +172,13 @@ def _extract(
     return hand, 1.0
 
 
-# --------------------------------------------------------------------------- #
-#  Gesture classification
-# --------------------------------------------------------------------------- #
 def classify_gesture(
     hand: Mapping[str, object] | Sequence[Sequence[float]],
     aspect: float = 1.0,
     *,
     pinch_threshold: float = 0.32,
 ) -> str:
-    """
-    Convert a hand pose into a gesture name.
-
-    Supported gestures
-    ------------------
-    ``open_palm``   all four long fingers extended
-    ``fist``        no finger extended and thumb folded
-    ``peace``       index + middle extended
-    ``three``       index + middle + ring extended
-    ``pointing``    index only
-    ``rock``        index + pinky extended
-    ``l_shape``     thumb + index extended
-    ``thumbs_up``   thumb extended, four fingers folded, thumb points up
-    ``thumbs_down`` thumb extended, four fingers folded, thumb points down
-    ``ok_sign``     thumb/index tips pinched, middle/ring/pinky extended
-    ``pinch``       thumb/index tips pinched with the other fingers folded
-    ``unknown``     anything else
-    """
+    """Convert a hand pose into a gesture name."""
     points, detected_aspect = _extract(hand)
     if len(points) < 21:
         return "unknown"
@@ -266,12 +192,9 @@ def classify_gesture(
     thumb_up = states["thumb"]
     pinching = pinch_ratio(pts, 1.0) <= pinch_threshold
 
-    # OK sign: pinch plus three straight fingers.
     if pinching and states["middle"] and states["ring"] and states["pinky"]:
         return "ok_sign"
 
-    # Thumb pointing with a closed hand.  Screen-space direction is what the
-    # user expects for volume control.
     if thumb_up and n_up == 0 and not pinching:
         thumb_tip = pts[THUMB_TIP]
         thumb_mcp = pts[THUMB_MCP]
@@ -303,27 +226,17 @@ def classify_gesture(
     return "unknown"
 
 
-# --------------------------------------------------------------------------- #
-#  Swipe detection
-# --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class Swipe:
     """A detected horizontal swipe."""
 
-    direction: str          # "left" or "right"
-    distance: float         # absolute horizontal displacement, normalised
-    duration: float         # seconds
+    direction: str
+    distance: float
+    duration: float
 
 
 class SwipeDetector:
-    """
-    Detect fast horizontal palm movements.
-
-    ``update`` should be called with the normalised palm centre and a monotonic
-    timestamp.  A swipe is emitted once when the palm travels at least
-    ``min_distance`` horizontally inside ``max_duration_s`` while moving mostly
-    horizontally.  A short cooldown prevents accidental double triggers.
-    """
+    """Detect fast horizontal palm movements."""
 
     def __init__(
         self,
@@ -381,17 +294,8 @@ class SwipeDetector:
         return Swipe(direction=direction, distance=abs(dx), duration=dt)
 
 
-# --------------------------------------------------------------------------- #
-#  Helpers for multi-hand input
-# --------------------------------------------------------------------------- #
 def select_primary_hand(hands: Sequence[Mapping[str, object]]) -> Mapping[str, object] | None:
-    """
-    Pick the most useful hand when several are visible.
-
-    The hand with the largest palm wins, which is a cheap proxy for "closest to
-    the camera" and avoids switching between a big front hand and a small hand
-    in the background.
-    """
+    """Pick the most useful hand when several are visible."""
     if not hands:
         return None
 
@@ -403,10 +307,6 @@ def select_primary_hand(hands: Sequence[Mapping[str, object]]) -> Mapping[str, o
 
     return max(hands, key=area)
 
-
-# --------------------------------------------------------------------------- #
-#  Descriptions used by the CLI and README
-# --------------------------------------------------------------------------- #
 GESTURE_DESCRIPTIONS = {
     "open_palm": "All five fingers spread open",
     "fist": "Closed fist",
